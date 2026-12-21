@@ -1,233 +1,126 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-    />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta
-      name="apple-mobile-web-app-status-bar-style"
-      content="black-translucent"
-    />
-    <title>Box Studio — Admin Panel</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-
-    <link rel="stylesheet" href="style.css" />
-
-    <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
-
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/"
-        }
-      }
-    </script>
-  </head>
-  <body>
-    <div class="bg-mesh"></div>
-
-    <div id="app">
-      <div id="left-panel">
-        <div id="resizer"></div>
-
-        <div class="panel-header">
-          <div class="panel-title-row">
-            <span class="sdot" id="statusDot"></span>
-            <span class="panel-title">Box Studio</span>
-          </div>
-          <h1 class="sec-title">Admin Panel</h1>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="panel-section">
-          <div class="section-head">
-            <div class="sec-badge no-margin"><i>📐</i> Dimensions</div>
-            <div class="unit-toggle" id="unitToggle">
-              <button class="unit-pill active" data-unit="mm">mm</button>
-              <button class="unit-pill" data-unit="cm">cm</button>
-              <button class="unit-pill" data-unit="in">in</button>
-            </div>
-          </div>
-
-          <div class="dim-row">
-            <div style="flex: 1">
-              <div class="face-label">Length</div>
-              <input
-                class="field-input"
-                type="number"
-                id="length"
-                placeholder="300"
-                min="0.01"
-                step="any"
-              />
-            </div>
-            <div style="flex: 1">
-              <div class="face-label">Width</div>
-              <input
-                class="field-input"
-                type="number"
-                id="width"
-                placeholder="200"
-                min="0.01"
-                step="any"
-              />
-            </div>
-            <div style="flex: 1">
-              <div class="face-label">Height</div>
-              <input
-                class="field-input"
-                type="number"
-                id="height"
-                placeholder="150"
-                min="0.01"
-                step="any"
-              />
-            </div>
-          </div>
-
-          <div id="convHint" class="conv-hint"></div>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="panel-section">
-          <div class="sec-badge dim"><i>🎨</i> Face Textures</div>
-          <div class="texture-grid">
-            <div>
-              <div class="face-label">Front</div>
-              <label class="file-drop" id="drop-frontImg">
-                <div>＋ Upload</div>
-                <input type="file" id="frontImg" accept="image/*" />
-              </label>
-            </div>
-            <div>
-              <div class="face-label">Back</div>
-              <label class="file-drop" id="drop-backImg">
-                <div>＋ Upload</div>
-                <input type="file" id="backImg" accept="image/*" />
-              </label>
-            </div>
-
-            <div>
-              <div class="face-label">Left</div>
-              <label class="file-drop" id="drop-leftImg">
-                <div>＋ Upload</div>
-                <input type="file" id="leftImg" accept="image/*" />
-              </label>
-            </div>
-            <div>
-              <div class="face-label">Right</div>
-              <label class="file-drop" id="drop-rightImg">
-                <div>＋ Upload</div>
-                <input type="file" id="rightImg" accept="image/*" />
-              </label>
-            </div>
-
-            <div>
-              <div class="face-label">Top Front</div>
-              <label class="file-drop" id="drop-topFrontImg">
-                <div>＋ Upload</div>
-                <input type="file" id="topFrontImg" accept="image/*" />
-              </label>
-            </div>
-            <div>
-              <div class="face-label">Top Back</div>
-              <label class="file-drop" id="drop-topBackImg">
-                <div>＋ Upload</div>
-                <input type="file" id="topBackImg" accept="image/*" />
-              </label>
-            </div>
-
-            <div class="full-span">
-              <div class="face-label">Full Top (Alternative)</div>
-              <label class="file-drop" id="drop-fullTopImg">
-                <div>＋ Upload</div>
-                <input type="file" id="fullTopImg" accept="image/*" />
-              </label>
-            </div>
-
-            <div class="full-span">
-              <div class="face-label">Bottom</div>
-              <label class="file-drop" id="drop-bottomImg">
-                <div>＋ Upload</div>
-                <input type="file" id="bottomImg" accept="image/*" />
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="action-block">
-          <button class="btn-gen" id="generateBtn">Generate Preview</button>
-        </div>
-
-        <div>
-          <div
-            class="sec-badge dim"
-            style="font-size: 11px; margin-bottom: 12px"
-          >
-            <i>⬇</i> Export 3D
-          </div>
-          <div class="exp-row">
-            <button class="btn-exp" id="exportGlb" disabled>GLB Format</button>
-            <a class="btn-exp" id="exportUsdz" rel="ar" download="box-model.usdz" style="pointer-events: none; opacity: 0.3; cursor: not-allowed;" aria-disabled="true">
-              USDZ (iOS AR)
-            </a>
-          </div>
-          <div class="exp-row" style="margin-top: 12px">
-            <button type="button" class="btn-exp" id="shareUsdz" disabled>
-              Share USDZ
-            </button>
-          </div>
-        </div>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Box Studio — 3D packaging designer</title>
+  <link rel="icon" href="assets/box.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="assets/fflate.min.js"></script>
+  <script defer src="assets/geometry.js"></script>
+  <script defer src="export.js"></script>
+  <script defer src="surfaces.js"></script>
+  <script defer src="viewer.js"></script>
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <header>
+    <h1><img src="assets/box.svg" width="34" height="36" alt="">Box Studio</h1>
+    <div class="project"><input aria-label="Box name" id="name" value="Untitled box" maxlength="48" spellcheck="false">
+      <button id="rename" aria-label="Rename box" data-icon="pencil"></button></div>
+    <button id="help" data-icon="help" aria-label="Help"><span>Help</span></button>
+    <button id="export" class="primary" data-icon="download">Export<span> model</span></button>
+  </header>
+  <main>
+    <section id="stage" aria-label="Box preview">
+      <canvas id="preview" tabindex="0" aria-label="3D box. Drag or use the arrow keys to rotate. Use plus and minus to zoom, and 0 to reset."></canvas>
+      <div class="live"><i></i>Live preview</div>
+      <div class="corner">
+        <label data-icon="cube" class="select"><select aria-label="View angle" id="view">
+          <option>3D view</option><option>Front</option><option>Right</option><option>Back</option>
+          <option>Left</option><option>Top</option><option>Bottom</option>
+        </select><span data-icon="down"></span></label>
+        <button id="expand" data-icon="expand" aria-label="Expand preview"></button>
       </div>
-      <!-- End left-panel -->
-
-      <!-- Floating Status Bar -->
-      <div class="status-floater">
-        <span class="status-label">Live Preview</span>
-        <span id="dimReadout" class="status-value"></span>
-        <div class="status-divider"></div>
-        <div class="status-meta">
-          <span class="sdot" id="renderDot"></span>
-          <span id="renderStatus" class="status-copy">Waiting for input</span>
+      <div class="dock">
+        <div class="tools" role="group" aria-label="View controls">
+          <button id="minus" data-icon="minus" aria-label="Zoom out"></button>
+          <button id="zoom" aria-label="Reset zoom">100%</button>
+          <button id="plus" data-icon="plus" aria-label="Zoom in"></button>
+          <b></b>
+          <button id="home" data-icon="fit" aria-label="Reset view"></button>
+          <button id="spin" data-icon="spin" aria-label="Auto rotate" aria-pressed="false"></button>
+          <b></b>
+          <button id="measure" data-icon="ruler" aria-label="Show dimensions" aria-pressed="true"></button>
         </div>
+        <div class="hint"><span data-icon="drag">Drag to rotate</span><em></em><span data-icon="mouse" id="zoomHint">Scroll to zoom</span></div>
       </div>
-
-      <!-- Viewer -->
-      <div id="viewer-container">
-        <div id="viewer"></div>
-
-        <!-- Floating AR Button for Mobile -->
-        <a id="floatingArBtn" class="ar-float-btn" rel="ar" download="box-model.usdz" style="display: none; text-decoration: none;">
-          <span class="ar-icon">📦</span>
-          <span>View in AR</span>
-        </a>
-
-        <div id="placeholder">
-          <div class="placeholder-content">
-            <div class="placeholder-icon">⬡</div>
-            <div class="placeholder-title">No Preview Yet</div>
-            <div class="placeholder-copy">
-              Enter dimensions & click Generate
-            </div>
+    </section>
+    <aside aria-label="Box editor">
+      <section>
+        <div class="row"><h2 data-icon="size">Dimensions</h2>
+          <div class="segment" id="units" role="group" aria-label="Units">
+            <button aria-pressed="true">mm</button><button aria-pressed="false">cm</button><button aria-pressed="false">in</button>
           </div>
         </div>
-      </div>
+        <div class="dimensions">
+          <label>Length<input id="length" type="number" inputmode="decimal" value="300" required step="any"></label>
+          <label>Width<input id="width" type="number" inputmode="decimal" value="200" required step="any"></label>
+          <label>Height<input id="height" type="number" inputmode="decimal" value="150" required step="any"></label>
+        </div>
+        <p id="validation" class="error" role="alert"></p>
+      </section>
+      <section>
+        <div class="row"><h2 data-icon="palette">Box color</h2><span id="colorName">Kraft</span></div>
+        <div id="palette" role="group" aria-label="Box color">
+          <label class="custom" data-icon="plus" title="Choose a custom color"><input type="color" aria-label="Custom color" id="custom" value="#dc8065"></label>
+        </div>
+        <label class="row switch">Packing tape<input type="checkbox" id="tape" checked role="switch"></label>
+      </section>
+      <section id="art">
+        <div class="row"><h2 data-icon="image">Artwork</h2><button class="link" id="clear">Clear sample</button></div>
+        <div class="segment" id="lid" role="group" aria-label="Top artwork">
+          <button aria-pressed="true">Full top</button><button aria-pressed="false">Split top</button>
+        </div>
+        <div id="faces"></div>
+        <p id="artHint">Upload or drop a PNG, JPG or WebP on a face.</p>
+        <p id="artStatus" class="error" role="alert"></p>
+      </section>
+      <div class="footer"><button id="reset" data-icon="undo">Reset box</button><button id="toPreview" data-icon="cube">Back to preview</button></div>
+    </aside>
+  </main>
+  <dialog id="output" aria-labelledby="exportTitle">
+    <div class="row"><h2 id="exportTitle">Export model</h2><button class="close" data-icon="close" aria-label="Close"></button></div>
+    <p id="summary"></p>
+    <div id="formats">
+      <section id="usdz">
+        <h3 data-icon="phone">iPhone &amp; iPad <small>USDZ</small></h3>
+        <div class="actions">
+          <a class="primary save" data-icon="download" aria-disabled="true">Download USDZ</a>
+          <button data-icon="share" hidden>Share</button>
+        </div>
+        <div id="quick" hidden><a rel="ar" aria-label="View in AR on this device"><img src="assets/box.svg" alt=""></a><span data-icon="cube">View in AR</span></div>
+        <p role="status"></p>
+      </section>
+      <section id="glb">
+        <h3 data-icon="android">Android &amp; web <small>GLB</small></h3>
+        <div class="actions">
+          <a class="save" data-icon="download" aria-disabled="true">Download GLB</a>
+          <button data-icon="share" hidden>Share</button>
+        </div>
+        <p role="status"></p>
+      </section>
     </div>
-
-    <script type="module" src="script.js"></script>
-  </body>
+    <a id="proof" data-icon="image" aria-disabled="true">Save preview image (PNG)</a>
+    <p>Send the downloaded file as a document. On iPhone, tap the USDZ attachment in Messages or Mail, or save it to Files and tap it there.</p>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="row"><h2 id="guideTitle">Using Box Studio</h2><button class="close" data-icon="close" aria-label="Close"></button></div>
+    <h3>Design your box</h3>
+    <p>Set length across the front, width from front to back and height vertically. Switching units keeps the same size. Click the name to change the export filename.</p>
+    <h3>Add artwork</h3>
+    <p>Use one image per face. Your first upload replaces the sample print. Images stretch to fill the face, so match its proportions. Transparent areas show the box color. For split flaps, each design faces its own edge. Turn off tape for an unobstructed print.</p>
+    <h3>Check your design</h3>
+    <p>Drag to rotate and pinch or scroll to zoom. Use the view menu for a straight-on look. The ruler toggles measurements. View controls are excluded from exports.</p>
+    <h3>Send to a client</h3>
+    <p>Choose Export and send USDZ for Apple devices or GLB for Android. Use Share where available, or download and attach the file. AR availability depends on the device and app.</p>
+    <p>Artwork stays on this device for this session. Refreshing clears edits.</p>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Reset box?</h2><p>This clears your artwork and restores the sample box.</p>
+    <form method="dialog" class="actions"><button value="cancel">Cancel</button><button class="primary" value="reset">Reset box</button></form>
+  </dialog>
+  <noscript>Enable JavaScript to design and export a box.</noscript>
+</body>
 </html>

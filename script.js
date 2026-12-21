@@ -1,485 +1,286 @@
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
-// Removed problematic fflate import that was breaking the script
-
-let currentUnit = 'mm';
-const UNIT_TO_MM = { mm: 1, cm: 10, in: 25.4 };
-const PLACEHOLDERS = {
-  mm: ['300', '200', '150'],
-  cm: ['30', '20', '15'],
-  in: ['11.8', '7.9', '5.9']
+'use strict';
+const $=id=>document.getElementById(id);
+const paths={
+  pencil:'M4 16 16 4Q18 2 20 4T20 8L8 20L3 21Z M14 6L18 10',
+  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 .5-1 2M12 17v.2',
+  download:'M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4',
+  cube:'M12 2 21 7V17L12 22 3 17V7Z M3 7 12 12 21 7M12 12V22',
+  down:'M6 9l6 6 6-6', plus:'M5 12h14M12 5v14',minus:'M5 12h14',close:'M6 6l12 12M18 6 6 18',
+  expand:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  collapse:'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
+  fit:'M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M12 9a3 3 0 1 0 .01 0',
+  spin:'M9 7C5 8 2 9 2 12S6 17 12 17 22 15 22 12Q22 9 17 8M6 4l4 3-3 4M16 14l-4 3 4 3',
+  ruler:'M2 16 16 2 22 8 8 22Z M6 12l3 3M10 8l2 2M14 4l3 3',
+  drag:'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
+  mouse:'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0Z M12 6v4',
+  size:'M4 10h14v11H4Z M4 6V3m0 1.5h14M18 3v3M21 10v11M2 10h4M2 21h4',
+  palette:'M12 2a10 10 0 1 0 0 20q3 0 2-3t3-4q5 0 5-4 0-8-10-9 M7 9h.6M11 6.5h.6M16 8h.6M6.5 14h.6',
+  image:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2Z M3 17l6-6 5 5 3-3 4 4M15 8a1.4 1.4 0 1 0 .1 0',
+  undo:'M3 5V11h6 M3 11a9 9 0 1 1 2 7',
+  phone:'M8 2h8q3 0 3 3v14q0 3-3 3H8q-3 0-3-3V5Q5 2 8 2M11 18h2',
+  android:'M3 15a9 9 0 0 1 18 0ZM7 8 4 4M17 8l3-4M8 11h.6M15.5 11h.6M5 19h14',
+  share:'M12 15V2M7 7l5-5 5 5M7 10H4v11h16V10h-3'
 };
-const UNIT_LABEL = { mm: 'mm', cm: 'cm', in: 'in' };
+function icon(key) {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
+}
+for(const node of document.querySelectorAll('[data-icon]')){
+  node.insertAdjacentHTML('afterbegin',icon(node.dataset.icon));
+  if(node.ariaLabel) node.title=node.ariaLabel;
+}
+if(matchMedia('(pointer:coarse)').matches)$('zoomHint').innerHTML=icon('expand')+'Pinch to zoom';
 
-let scene, camera, renderer, controls, boxGroup;
-let isReady = false;
-let usdzBlobUrl = null;
-let usdzFile = null;
-
-function selectUnit(unit) {
-  currentUnit = unit;
-  
-  // Highlight active button
-  document.querySelectorAll('.unit-pill').forEach(p => {
-    p.classList.toggle('active', p.dataset.unit === unit);
+const units={mm:1,cm:10,in:25.4};
+const inputs=['length','width','height'].map($);
+const colors={Kraft:'#cb9968',White:'#ffffff',Charcoal:'#303136',Sage:'#93ac95',Blue:'#819aba',Blush:'#eab6b4',Sand:'#e9d6b9'};
+const names={front:'Front',back:'Back',left:'Left',right:'Right',top:'Top',bottom:'Bottom',topFront:'Top front',topBack:'Top back'};
+const state={unit:'mm',mm:[300,200,150],color:colors.Kraft,sample:true,tape:true,model:BOX.models.full,images:{}};
+const surfaces={};
+const format=mm=>String(Number((mm/units[state.unit]).toPrecision(6)));
+let revision=0, timer, pending=0, operation=0;
+const cached={};
+const viewer=createViewer(state,surfaces,format);
+function rebuild(keys=state.model.keys){
+  if(timer){clearTimeout(timer);timer=0;keys=state.model.keys;}
+  for(const key of Object.keys(surfaces)){
+    if(!state.model.keys.includes(key)||keys.includes(key)){
+      surfaces[key].width=0;delete surfaces[key];
+    }
+  }
+  for(const key of state.model.keys)if(!surfaces[key])surfaces[key]=Surfaces.render(key,state);
+  viewer.request();
+  invalidate();
+}
+function choose(id,index){
+  Array.from($(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+}
+function validate(){
+  let valid=true;
+  inputs.forEach((input,i)=>{
+    const v=input.valueAsNumber*units[state.unit];
+    const ok=Number.isFinite(v)&&v>0&&v<=1000000;
+    input.setAttribute('aria-invalid',!ok);
+    if(!ok)valid=false;
   });
-
-  // Update placeholders
-  const [lp, wp, hp] = PLACEHOLDERS[unit];
-  document.getElementById('length').placeholder = lp;
-  document.getElementById('width').placeholder = wp;
-  document.getElementById('height').placeholder = hp;
-  
-  updateConvHint();
+  $('validation').textContent=valid?'':'Enter three positive dimensions up to 1,000 m.';
+  $('export').disabled=!valid||pending>0;
+  return valid;
 }
-
-function toMM(val) {
-  return val * UNIT_TO_MM[currentUnit];
+inputs.forEach((input,i)=>{
+  input.oninput=()=>{
+    if(!validate())return;
+    // Preserve exact dimensions of fields that were only reformatted on unit change.
+    inputs.forEach((field,j)=>{
+      if(j===i||field.value!==format(state.mm[j]))state.mm[j]=field.valueAsNumber*units[state.unit];
+    });
+    clearTimeout(timer);timer=setTimeout(()=>rebuild(),110);
+  };
+  input.onfocus=()=>input.select();
+});
+Array.from($('units').children).forEach((button,i)=>button.onclick=()=>{
+  if(!validate()){inputs.find(f=>f.getAttribute('aria-invalid')==='true').focus();return;}
+  state.unit=button.textContent;choose('units',i);
+  inputs.forEach((field,j)=>field.value=format(state.mm[j]));
+  viewer.request();
+});
+function setColor(name,value){
+  state.color=value;$('colorName').textContent=name;
+  for(const btn of $('palette').querySelectorAll('button'))btn.setAttribute('aria-pressed',btn.title===name);
+  $('custom').parentNode.classList.toggle('chosen',name.startsWith('#'));
+  rebuild();
 }
-
-function updateConvHint() {
-  const L = parseFloat(document.getElementById('length').value);
-  const W = parseFloat(document.getElementById('width').value);
-  const H = parseFloat(document.getElementById('height').value);
-  const hint = document.getElementById('convHint');
-  if (!L && !W && !H) { hint.textContent = ''; return; }
-  if (currentUnit === 'mm') { hint.textContent = ''; return; }
-  const lmm = isNaN(L) ? '—' : toMM(L).toFixed(1);
-  const wmm = isNaN(W) ? '—' : toMM(W).toFixed(1);
-  const hmm = isNaN(H) ? '—' : toMM(H).toFixed(1);
-  hint.textContent = `≈ ${lmm} × ${wmm} × ${hmm} mm`;
+for(const [name,color] of Object.entries(colors)){
+  const btn=document.createElement('button');
+  btn.title=name;btn.setAttribute('aria-label',name);btn.style.background=color;
+  btn.setAttribute('aria-pressed',color===state.color);
+  if(['Sand','White','Blush'].includes(name))btn.style.setProperty('--tick','#333');
+  btn.onclick=()=>setColor(name,color);
+  $('palette').insertBefore(btn,$('custom').parentNode);
 }
+$('custom').onchange=e=>setColor(e.target.value.toUpperCase(),e.target.value);
+$('tape').onchange=e=>{state.tape=e.target.checked;rebuild();};
+Array.from($('lid').children).forEach((btn,i)=>btn.onclick=()=>{
+  state.model=i?BOX.models.split:BOX.models.full;
+  choose('lid',i);renderFaces();rebuild([]);
+});
 
-function markFile(input, dropId) {
-  const el = document.getElementById(dropId);
-  if (input.files && input.files[0]) {
-    el.classList.add('has-file');
-    const n = input.files[0].name;
-    el.querySelector('div').textContent = '✓ ' + (n.length > 16 ? n.slice(0, 14) + '…' : n);
-  } else {
-    el.classList.remove('has-file');
-    el.querySelector('div').textContent = '＋ Upload';
+function diagram(key) {
+  const left='M3 7L12 12V22L3 17Z',right='M12 12L21 7V17L12 22Z',top='M3 7L12 2L21 7L12 12Z';
+  const active={front:left,back:right,right,left,top,bottom:top,topFront:'M3 7L7.5 4.5L16.5 9.5L12 12Z',topBack:'M7.5 4.5L12 2L21 7L16.5 9.5Z'};
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><g '+(key==='bottom'?'transform="translate(0,24) scale(1,-1)"':'')+'><path fill="#f4f5f6" d="'+left+right+top+'"/><path fill="#ffab81" stroke="#f2682c" d="'+active[key]+'"/></g></svg>';
+}
+function renderFaces(){
+  $('faces').replaceChildren();
+  const keys=state.model===BOX.models.full?['front','back','left','right','top','bottom']:['front','back','left','right','topFront','topBack','bottom'];
+  for(const key of keys){
+    const face=document.createElement('div'), label=names[key];
+    face.className='face';
+    const image=state.images[key];
+    face.innerHTML=diagram(key)+'<span>'+label+'</span><input class="file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload '+label+'">';
+    const input=face.querySelector('input');
+    input.onchange=()=>loadImage(key,input.files[0]);
+    face.ondragover=e=>{e.preventDefault();face.classList.add('over');};
+    face.ondragleave=()=>face.classList.remove('over');
+    face.ondrop=e=>{e.preventDefault();face.classList.remove('over');loadImage(key,e.dataTransfer.files[0]);};
+    if(image){
+      face.classList.add('loaded');
+      const thumb=document.createElement('img');thumb.alt='';thumb.src=image.thumb;
+      face.firstChild.replaceWith(thumb);
+      const remove=document.createElement('button');
+      remove.className='remove';remove.setAttribute('aria-label','Remove '+label);
+      remove.innerHTML=icon('close');
+      remove.onclick=()=>{image.width=0;delete state.images[key];renderFaces();rebuild([key]);};
+      face.append(remove);
+    } else face.insertAdjacentHTML('beforeend',icon('plus'));
+    $('faces').append(face);
   }
+  $('clear').hidden=!state.sample&&!Object.keys(state.images).length;
+  $('clear').textContent=state.sample?'Clear sample':'Clear all';
 }
-
-function initThree() {
-  const container = document.getElementById('viewer');
-  const W = container.clientWidth;
-  const H = container.clientHeight;
-
-  scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(50, W / H, 0.01, 2000);
-  camera.position.set(6, 5, 8);
-
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(W, H);
-  renderer.setClearColor(0x000000, 0);
-  container.appendChild(renderer.domElement);
-
-  controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.07;
-
-  const key = new THREE.DirectionalLight(0xffffff, 3.0);
-  key.position.set(6, 8, 6);
-  scene.add(key);
-  
-  const fill = new THREE.DirectionalLight(0xc8d4ff, 1.5);
-  fill.position.set(-5, 2, -5);
-  scene.add(fill);
-  
-  scene.add(new THREE.AmbientLight(0xffffff, 1.0));
-
-  window.addEventListener('resize', () => {
-    const w = container.clientWidth, h = container.clientHeight;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
+const loading={};
+async function loadImage(key,file){
+  if(!file)return;
+  const token=++operation;loading[key]=token;
+  pending++;validate();
+  $('artStatus').textContent='';
+  const url=URL.createObjectURL(file);
+  try{
+    if(!/^image\/(png|jpeg|webp)$/i.test(file.type))throw Error('Choose a PNG, JPG or WebP image.');
+    const img=new Image();img.src=url;await img.decode();
+    if(loading[key]!==token)return;
+    const k=Math.min(1,1536/Math.max(img.naturalWidth,img.naturalHeight));
+    const image=Surfaces.canvas(Math.max(1,Math.round(img.naturalWidth*k)),Math.max(1,Math.round(img.naturalHeight*k)));
+    image.getContext('2d').drawImage(img,0,0,image.width,image.height);
+    const thumb=Surfaces.canvas(80,80);thumb.getContext('2d').drawImage(image,0,0,80,80);
+    image.thumb=thumb.toDataURL();
+    if(state.images[key])state.images[key].width=0;
+    state.images[key]=image;
+    const sample=state.sample;state.sample=false;
+    renderFaces();rebuild(sample?state.model.keys:[key]);
+  }catch(e){
+    if(loading[key]===token)$('artStatus').textContent='Could not read '+names[key]+'. Try a smaller PNG, JPG or WebP.';
+  }finally{URL.revokeObjectURL(url);pending--;validate();}
+}
+$('clear').onclick=()=>{
+  for(const key in loading)delete loading[key];
+  for(const image of Object.values(state.images))image.width=0;
+  state.images={};state.sample=false;$('artStatus').textContent='';
+  renderFaces();rebuild();
+};
+$('help').onclick=()=>$('guide').showModal();
+$('toPreview').onclick=()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+$('reset').onclick=()=>{ $('confirm').returnValue='';$('confirm').showModal(); };
+$('confirm').onclose=()=>{if($('confirm').returnValue==='reset')location.reload();};
+$('rename').onclick=()=>{$('name').focus();$('name').select();};
+function resizeName(){
+  const ctx=Surfaces.canvas(1,1).getContext('2d');
+  const style=getComputedStyle($('name'));
+  ctx.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+  $('name').style.width=Math.max(40,Math.ceil(ctx.measureText($('name').value).width)+13)+'px';
+}
+const project=document.querySelector('.project');
+function positionName(){
+  const sibling=matchMedia('(max-width:540px)').matches?document.querySelector('aside'):$('help');
+  if(project.nextElementSibling!==sibling)sibling.before(project);
+  resizeName();
+}
+document.fonts.ready.then(resizeName);
+window.addEventListener('resize',positionName);
+$('name').oninput=resizeName;
+$('name').onblur=()=>{$('name').value=$('name').value.trim()||'Untitled box';resizeName();};
+$('name').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
+positionName();
+for(const dialog of document.querySelectorAll('dialog')){
+  dialog.querySelector('.close')?.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click',e=>{
+    if(e.target!==dialog)return;
+    const r=dialog.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
   });
-
-  isReady = true;
-  loop();
 }
 
-function loop() {
-  requestAnimationFrame(loop);
-  controls.update();
-  renderer.render(scene, camera);
+const types={usdz:'model/vnd.usdz+zip',glb:'model/gltf-binary'};
+const quick=$('quick').querySelector('a');
+let snapshotURL,proofNumber=0;
+$('output').addEventListener('close',()=>{
+  proofNumber++;
+  if(snapshotURL)URL.revokeObjectURL(snapshotURL);
+  $('proof').removeAttribute('href');$('proof').setAttribute('aria-disabled',true);
+});
+function invalidate(){
+  revision++;
+  for(const key in cached){
+    URL.revokeObjectURL(cached[key].url);
+    delete cached[key];
+  }
+  $('quick').hidden=true;quick.removeAttribute('href');
+  for(const a of document.querySelectorAll('.save')){
+    a.removeAttribute('href');a.setAttribute('aria-disabled','true');
+    a.nextElementSibling.hidden=true;a.nextElementSibling.onclick=null;
+  }
 }
-
-function readTexture(id) {
-  return new Promise(resolve => {
-    const file = document.getElementById(id).files[0];
-    if (!file) return resolve(null);
-    const fr = new FileReader();
-    fr.onload = e => {
-      const loader = new THREE.TextureLoader();
-      loader.load(e.target.result, texture => {
-        texture.colorSpace = THREE.SRGBColorSpace;
-        resolve(texture);
-      });
-    };
-    fr.readAsDataURL(file);
-  });
+async function encode(key){
+  const blob=await new Promise(resolve=>surfaces[key].toBlob(resolve,'image/png'));
+  if(!blob)throw Error('Image encoding failed');
+  return [key,new Uint8Array(await blob.arrayBuffer())];
 }
-
-function buildBox(L, W, H, fx) {
-  if (boxGroup) {
-    scene.remove(boxGroup);
-    boxGroup = null;
-  }
-  boxGroup = new THREE.Group();
-
-  function createMaterial(key) {
-    return new THREE.MeshStandardMaterial({
-      map: fx[key] || null,
-      color: fx[key] ? 0xffffff : 0x333540,
-      side: THREE.DoubleSide,
-      roughness: 0.4,
-      metalness: 0.1
-    });
-  }
-
-  function addFace(geo, m, px, py, pz, rx, ry, rz) {
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.position.set(px, py, pz);
-    mesh.rotation.set(rx || 0, ry || 0, rz || 0);
-    boxGroup.add(mesh);
-  }
-
-  // Front (+Z)
-  addFace(new THREE.PlaneGeometry(L, H), createMaterial('frontImg'), 0, 0, W/2, 0, 0, 0);
-  
-  // Back (-Z)
-  addFace(new THREE.PlaneGeometry(L, H), createMaterial('backImg'), 0, 0, -W/2, 0, Math.PI, 0);
-  
-  // Right (+X)
-  addFace(new THREE.PlaneGeometry(W, H), createMaterial('rightImg'), L/2, 0, 0, 0, Math.PI/2, 0);
-  
-  // Left (-X)
-  addFace(new THREE.PlaneGeometry(W, H), createMaterial('leftImg'), -L/2, 0, 0, 0, -Math.PI/2, 0);
-  
-  // Bottom (-Y)
-  addFace(new THREE.PlaneGeometry(L, W), createMaterial('bottomImg'), 0, -H/2, 0, Math.PI/2, 0, 0);
-  
-  // Top front flap
-  addFace(new THREE.PlaneGeometry(L, W/2), createMaterial('topFrontImg'), 0, H/2, W/4, -Math.PI/2, 0, 0);
-  
-  // Top back flap
-  const tbMat = createMaterial('topBackImg');
-  addFace(new THREE.PlaneGeometry(L, W/2), tbMat, 0, H/2, -W/4, -Math.PI/2, 0, Math.PI);
-
-  // Full top (alternative to front/back flaps)
-  if (fx['fullTopImg']) {
-    // Remove the front and back flaps if full top is provided
-    boxGroup.children = boxGroup.children.filter(child => {
-      return !(child.geometry instanceof THREE.PlaneGeometry && 
-               Math.abs(child.position.y - H/2) < 0.01 &&
-               Math.abs(child.position.z) > W/8);
-    });
-    addFace(new THREE.PlaneGeometry(L, W), createMaterial('fullTopImg'), 0, H/2, 0, -Math.PI/2, 0, 0);
-  }
-
-  // Wireframe helper
-  const wireGeo = new THREE.BoxGeometry(L, H, W);
-  const wireframe = new THREE.LineSegments(
-    new THREE.EdgesGeometry(wireGeo),
-    new THREE.LineBasicMaterial({ color: 0x555666, transparent: true, opacity: 0.5 })
-  );
-  wireframe.name = "wireframe"; // Named for exclusion during export
-  boxGroup.add(wireframe);
-
-  scene.add(boxGroup);
+function enable(key,bytes,stem){
+  const section=$(key), a=section.querySelector('.save'), btn=section.querySelector('button');
+  const file=new File([bytes],stem+'.'+key,{type:types[key]});
+  const url=URL.createObjectURL(file);
+  cached[key]={url,file};
+  a.href=url;a.download=file.name;a.removeAttribute('aria-disabled');
+  const note=section.querySelector('p');note.textContent='';
+  // Optional platform integrations must never block the standard file link.
+  try{
+    if(key==='usdz'&&quick.relList.supports?.('ar')){
+      quick.href=url;$('quick').hidden=false;
+    }
+    const data={files:[file]};
+    if(navigator.share&&navigator.canShare?.(data)){
+      btn.hidden=false;
+      btn.onclick=async()=>{
+        try{await navigator.share(data);}
+        catch(err){if(err.name!=='AbortError')note.textContent='Please use Download and attach the file manually.';}
+      };
+    }
+  }catch(error){console.warn('Native preview or sharing unavailable',error);}
 }
-
-async function generatePreview() {
-  const rawL = parseFloat(document.getElementById('length').value);
-  const rawW = parseFloat(document.getElementById('width').value);
-  const rawH = parseFloat(document.getElementById('height').value);
-
-  if (!rawL || !rawW || !rawH || rawL <= 0 || rawW <= 0 || rawH <= 0) {
-    ['length', 'width', 'height'].forEach(id => {
-      const el = document.getElementById(id);
-      el.classList.add('error');
-      setTimeout(() => el.classList.remove('error'), 1400);
-    });
+$('export').onclick=async()=>{
+  if(!validate()||pending)return;
+  if(timer){clearTimeout(timer);rebuild();timer=0;}
+  const stem=$('name').value.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/[. ]+$/g,'')||'Box';
+  $('summary').textContent=stem+'  ·  '+state.mm.map(format).join(' × ')+' '+state.unit;
+  if(!cached.usdz||!cached.glb||cached.glb.file.name!==stem+'.glb')invalidate();
+  const id=revision;
+  $('output').showModal();
+  $('proof').hidden=false;
+  const number=++proofNumber;
+  viewer.snapshot().then(blob=>{
+    if(!$('output').open||number!==proofNumber||id!==revision)return;
+    if(!blob){$('proof').hidden=true;return;}
+    snapshotURL=URL.createObjectURL(blob);
+    $('proof').href=snapshotURL;$('proof').download=stem+'.png';
+    $('proof').removeAttribute('aria-disabled');
+  }).catch(()=>{$('proof').hidden=true;});
+  if(cached.usdz&&cached.glb)return;
+  const [l,d,h]=state.mm;
+  const meters=[l/1000,h/1000,d/1000], model=state.model;
+  for(const key in types)$(key).querySelector('p').textContent='Preparing file…';
+  let images;
+  try{
+    images=Object.fromEntries(await Promise.all(model.keys.map(encode)));
+  }catch(err){
+    if(id===revision)for(const key in types)$(key).querySelector('p').textContent='Unable to encode artwork. Try a smaller image.';
     return;
   }
-
-  disableExportButtons();
-
-  const Lmm = toMM(rawL);
-  const Wmm = toMM(rawW);
-  const Hmm = toMM(rawH);
-
-  setTxt('Building…');
-
-  if (!isReady) initThree();
-  
-  document.getElementById('placeholder').style.display = 'none';
-
-  const faceIds = ['frontImg', 'backImg', 'leftImg', 'rightImg', 'bottomImg', 'topFrontImg', 'topBackImg', 'fullTopImg'];
-  const fx = {};
-  await Promise.all(faceIds.map(async id => { 
-    fx[id] = await readTexture(id); 
-  }));
-
-  // Scale down for visualization (10mm = 1 unit)
-  buildBox(Lmm / 10, Wmm / 10, Hmm / 10, fx);
-
-  // Adjust camera to fit
-  const maxD = Math.max(Lmm, Wmm, Hmm) / 10;
-  camera.position.set(maxD * 1.5, maxD * 1.2, maxD * 1.8);
-  controls.target.set(0, 0, 0);
-  controls.update();
-
-  const ul = UNIT_LABEL[currentUnit];
-  document.getElementById('dimReadout').textContent = `${rawL} × ${rawW} × ${rawH} ${ul}`;
-  setDot('statusDot', '#00f2fe');
-  setDot('renderDot', '#00f2fe');
-  setTxt('Preview ready');
-
-  if (window.innerWidth <= 768) {
-    document.getElementById('viewer-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    
-    // Show floating AR button on mobile if it's iOS
-    if (isIOS) {
-      document.getElementById('floatingArBtn').style.display = 'flex';
+  if(id!==revision)return;
+  for(const key in types){
+    try{enable(key,ExportBox[key](model,meters,images),stem);}
+    catch(err){
+      console.error(err);$(key).querySelector('p').textContent='Could not prepare '+key.toUpperCase()+'. Close and retry.';
     }
   }
-
-  await prepareUSDZ();
-}
-
-function setDot(id, col) {
-  const el = document.getElementById(id);
-  if (el) el.style.cssText = `background:${col};box-shadow:0 0 10px ${col}`;
-}
-
-function setTxt(t) {
-  const el = document.getElementById('renderStatus');
-  if (el) el.textContent = t;
-}
-
-function prepareExportGroup() {
-  if (!boxGroup) return null;
-  const exportGroup = boxGroup.clone();
-  const wireframe = exportGroup.getObjectByName('wireframe');
-  if (wireframe) exportGroup.remove(wireframe);
-
-  // Scale from cm (Three.js units) to meters for real-world AR scale (1 unit = 1cm = 0.01m)
-  exportGroup.scale.set(0.01, 0.01, 0.01);
-  exportGroup.updateMatrixWorld(true);
-  return exportGroup;
-}
-
-async function exportGLB() {
-  const exportGroup = prepareExportGroup();
-  if (!exportGroup) return;
-
-  setTxt('Exporting GLB…');
-  const exporter = new GLTFExporter();
-  exporter.parse(exportGroup, (result) => {
-    const blob = new Blob([result], { type: 'model/gltf-binary' });
-    downloadFile(blob, 'box-model.glb');
-    setTxt('GLB exported ✓');
-  }, (err) => {
-    console.error('GLB Export Error:', err);
-    setTxt('GLB Export failed');
-  }, { binary: true });
-}
-
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-
-async function buildUSDZFile() {
-  const exportGroup = prepareExportGroup();
-  if (!exportGroup) return null;
-
-  const exporter = new USDZExporter();
-  const arraybuffer = await exporter.parse(exportGroup, { quickLookCompatible: true });
-  return new File([arraybuffer], 'box-model.usdz', { type: 'model/vnd.usdz+zip' });
-}
-
-async function prepareUSDZ() {
-  if (!boxGroup) return;
-
-  if (typeof fflate === 'undefined') {
-    // Retry in 500ms if fflate is still loading
-    setTimeout(prepareUSDZ, 500);
-    return;
-  }
-
-  setTxt('Building AR Model…');
-  try {
-    const file = await buildUSDZFile();
-    if (usdzBlobUrl) {
-      URL.revokeObjectURL(usdzBlobUrl);
-    }
-    usdzFile = file;
-    usdzBlobUrl = URL.createObjectURL(file);
-
-    // Update native links
-    const usdzBtn = document.getElementById('exportUsdz');
-    if (usdzBtn) {
-      usdzBtn.href = usdzBlobUrl;
-    }
-    const floatBtn = document.getElementById('floatingArBtn');
-    if (floatBtn) {
-      floatBtn.href = usdzBlobUrl;
-    }
-
-    setTxt('AR Model ready ✓');
-    enableExportButtons();
-  } catch (err) {
-    console.error('USDZ pre-generation error:', err);
-    setTxt('AR generation failed');
-  }
-}
-
-async function shareUSDZ() {
-  if (!usdzFile) return;
-
-  setTxt('Preparing USDZ for share…');
-
-  try {
-    if (navigator.canShare && navigator.canShare({ files: [usdzFile] })) {
-      await navigator.share({
-        files: [usdzFile],
-        title: 'Box Studio USDZ',
-        text: 'Open this USDZ model in AR.'
-      });
-      setTxt('Shared via native share ✓');
-      return;
-    }
-  } catch (err) {
-    console.warn('USDZ Share Error, falling back to download:', err);
-    // Silent fallback if the user cancelled
-    if (err.name === 'AbortError') {
-      setTxt('Share cancelled');
-      return;
-    }
-  }
-
-  // Fallback to downloading the file if sharing is unsupported or fails
-  downloadFile(usdzFile, usdzFile.name);
-  setTxt('Share not supported; downloaded file');
-  alert('Direct file sharing is not supported by your browser/settings. The USDZ file has been downloaded instead so you can send it manually.');
-}
-
-function downloadFile(blob, filename) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-}
-
-function enableExportButtons() {
-  ['exportGlb', 'exportUsdz', 'shareUsdz'].forEach(id => {
-    const btn = document.getElementById(id);
-    if (!btn) {
-      console.warn(`enableExportButtons: button missing ${id}`);
-      return;
-    }
-    if (btn.tagName === 'A') {
-      btn.style.pointerEvents = 'auto';
-      btn.style.opacity = '1';
-      btn.style.cursor = 'pointer';
-      btn.removeAttribute('aria-disabled');
-    } else {
-      btn.disabled = false;
-      btn.removeAttribute('disabled');
-      btn.style.opacity = '1';
-      btn.style.cursor = 'pointer';
-    }
-  });
-}
-
-function disableExportButtons() {
-  ['exportGlb', 'exportUsdz', 'shareUsdz'].forEach(id => {
-    const btn = document.getElementById(id);
-    if (!btn) {
-      console.warn(`disableExportButtons: button missing ${id}`);
-      return;
-    }
-    if (btn.tagName === 'A') {
-      btn.style.pointerEvents = 'none';
-      btn.style.opacity = '0.3';
-      btn.style.cursor = 'not-allowed';
-      btn.setAttribute('aria-disabled', 'true');
-    } else {
-      btn.disabled = true;
-      btn.setAttribute('disabled', 'disabled');
-      btn.style.opacity = '0.3';
-      btn.style.cursor = 'not-allowed';
-    }
-  });
-}
-
-disableExportButtons();
-
-// Attach Event Listeners
-document.getElementById('generateBtn')?.addEventListener('click', generatePreview);
-document.getElementById('exportGlb')?.addEventListener('click', exportGLB);
-document.getElementById('shareUsdz')?.addEventListener('click', shareUSDZ);
-
-if (isIOS) {
-  const usdzBtn = document.getElementById('exportUsdz');
-  if (usdzBtn) usdzBtn.textContent = 'View in AR (iPhone)';
-}
-
-// Resizable Sidebar Logic
-const resizer = document.getElementById('resizer');
-const leftPanel = document.getElementById('left-panel');
-let isResizing = false;
-
-if (resizer && leftPanel) {
-  resizer.addEventListener('mousedown', () => {
-    isResizing = true;
-    resizer.classList.add('active');
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-  });
-
-  window.addEventListener('mousemove', (e) => {
-    if (!isResizing) return;
-    const newWidth = e.clientX - 20; // accounting for margin
-    if (newWidth >= 280 && newWidth <= 600) {
-      leftPanel.style.width = `${newWidth}px`;
-      // Force Three.js to update
-      const container = document.getElementById('viewer');
-      if (renderer && camera && container) {
-        const w = container.clientWidth, h = container.clientHeight;
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-      }
-    }
-  });
-
-  window.addEventListener('mouseup', () => {
-    if (isResizing) {
-      isResizing = false;
-      resizer.classList.remove('active');
-      document.body.style.cursor = 'default';
-      document.body.style.userSelect = 'auto';
-    }
-  });
-}
-
-document.querySelectorAll('.unit-pill').forEach(btn => {
-  btn.addEventListener('click', (e) => selectUnit(e.currentTarget.dataset.unit));
-});
-
-['length', 'width', 'height'].forEach(id => {
-  document.getElementById(id)?.addEventListener('input', updateConvHint);
-});
-
-const faceInputs = ['frontImg', 'backImg', 'leftImg', 'rightImg', 'bottomImg', 'topFrontImg', 'topBackImg', 'fullTopImg'];
-faceInputs.forEach(id => {
-  document.getElementById(id)?.addEventListener('change', (e) => markFile(e.target, 'drop-' + id));
-});
+};
+renderFaces();
+rebuild();
