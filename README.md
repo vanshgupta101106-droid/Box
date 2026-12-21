@@ -1,130 +1,30 @@
-<div align="center">
+# Box Studio
 
-# 📦 Box Studio — Admin Panel
+Open index.html in a current browser. The editor runs entirely on the device. It needs no build step, hosting account, external scripts or internet connection. Edits are kept only until the page is closed, refreshed or reset.
 
-**An elite, high-fidelity 3D box visualizer, packaging design suite, and native AR export pipeline built for the web.**
+## Put the website online
 
-[![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/HTML)
-[![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/CSS)
-[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
-[![Three.js](https://img.shields.io/badge/Three.js-black?style=for-the-badge&logo=three.js&logoColor=white)](https://threejs.org/)
-[![WebGL](https://img.shields.io/badge/WebGL-990000?style=for-the-badge&logo=webgl&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API)
-[![iOS AR Ready](https://img.shields.io/badge/Apple_AR_QuickLook-000000?style=for-the-badge&logo=apple&logoColor=white)](#)
+Copy index.html, style.css, script.js, viewer.js, surfaces.js, export.js and the entire assets directory to the same location on your static host. Keep the filenames and relative paths. Use HTTPS for browser sharing. The source directory and this document are optional on the host.
 
-*Design cardboard packaging, wrap custom artwork textures, verify live in 3D, and launch natively on iPhone/Android AR at perfect real-world dimensions.*
+## Prepare a client proof
 
----
+1. Name the box, set length × width × height and select a unit. The front is length × height. The side is width × height. The top and bottom are length × width.
+2. Select a color and add artwork, or click Clear sample for a blank box. Any first successful upload removes all sample printing. Artwork fills the selected face. Use transparent PNGs to let the base color show through. Turn off the simulated tape to show the full artwork.
+3. For split flaps, each image covers length × half the width. The rear flap faces the rear edge. Switching between the two top modes retains both sets of images until Clear all or Reset. Only the active mode exports.
+4. Drag to rotate. Pinch or use the wheel to zoom. When zoomed, use two fingers or Shift-drag to pan. Click the fit icon to return home. Use the ruler to show or hide measurements.
+5. Choose Export model. Send a USDZ to Apple clients and a GLB to Android clients. Share appears when the browser supports sending that file type. Otherwise, download the file and attach it to a message as a document. Keep the extension unchanged.
+6. For a still proof choose Save preview image. It uses the current angle, fits the whole box and respects the ruler setting. It is a screen preview, not a print dieline.
 
-[Core Features](#-core-features) • [System Flow](#-architecture--data-flow) • [Quick Start](#-quick-start) • [Export Pipeline](#-the-ar-export-pipeline) • [Aesthetics](#-modern-glassmorphism-aesthetics)
+## iPhone and iPad
 
-</div>
+Tap the USDZ attachment in Apple Messages or Mail. In other apps, use Save to Files, then open the file from Files. Choose Object to inspect it or AR on compatible devices. In supported browsers the export panel also offers View in AR. The file download remains separate. A webpage cannot determine how every messaging app opens an attachment.
 
----
+If you host a downloaded model directly, serve .usdz as model/vnd.usdz+zip and .glb as model/gltf-binary. See [Apple Quick Look](https://developer.apple.com/quick-look-gallery/).
 
-## 💎 Core Features
+## Implementation
 
-<table width="100%">
-  <tr>
-    <td width="50%" valign="top">
-      <h3>🎨 Custom Texture Mapping</h3>
-      <p>Upload and wrap individual high-resolution artwork maps (<code>.png</code>, <code>.jpg</code>) directly onto separate box faces including front, back, top, bottom, and side flaps.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>⚡ Instant AR Launch</h3>
-      <p>Pre-rendered background assets compile automatically, allowing iOS Safari users to launch AR Quick Look instantly and synchronously without security block warnings.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>📐 Smart Dimensioning</h3>
-      <p>Input dimensions in <b>millimeters (mm)</b>, <b>centimeters (cm)</b>, or <b>inches (in)</b>. Our system handles auto-scaling, dynamic hints, and visual canvas refreshes.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>🌐 Universal 3D Formats</h3>
-      <p>Download clean <b>GLB</b> files for web integrations (Three.js, Babylon) and Android AR, or zipped <b>USDZ</b> binaries for Apple environments.</p>
-    </td>
-  </tr>
-</table>
+The preview uses orthographic 3D projection. Both exporters use the same face corners, orientation and opaque PNG textures. Artwork is downsampled to a maximum long edge of 1536 pixels. Both formats are Y-up, have a base-centered origin and encode meters. Viewer controls and dimension labels never appear in the 3D exports.
 
----
+The included binary USD scenes are built with OpenUSD. Each has a single scale vector. The optional source/build_templates.py script regenerates assets/geometry.js with Python and usd-core. It locates the scale vector when generating each template. No Python is required at runtime. The browser writes the requested dimensions before packaging the scene with uncompressed, 64-byte-aligned images. The GLB writer uses glTF 2.0 with embedded textures.
 
-## 🔄 Architecture & Data Flow
-
-Below is the layout of the application's preview and compile pipeline, rendered natively using Mermaid:
-
-```mermaid
-graph TD
-    A[User Configures Dimensions & Uploads Graphics] --> B[Click 'Generate Preview']
-    B --> C[Three.js Renders Box in Interactive Viewport]
-    C --> D[Background: Clone Box Group & Strip Wireframe Helpers]
-    D --> E[Background: Apply Physical Scale Factor 0.01x to Meters]
-    E --> F[Background: Compile USDZ Binary & GLB Output]
-    F --> G[Initialize Blob URLs & Bind to Native Link Elements]
-    G --> H{User Triggers Export}
-    H -->|USDZ iOS AR| I[Instant Native AR Quick Look Launch - Unblocked]
-    H -->|GLB Format| J[Synchronous GLB File Download]
-    H -->|Share USDZ| K[Trigger Native OS Share sheet / Fallback download]
-```
-
----
-
-## 🚀 Quick Start
-
-Modern browsers enforce CORS restrictions on local file modules (`type="module"`). To run the project locally without errors, launch it via an HTTP server:
-
-### 1. Host the project
-Choose **one** of the following terminal commands inside the project directory:
-
-```bash
-# Option A: Node.js (Recommended)
-npx http-server -p 8080
-
-# Option B: Python (3.x)
-python -m http.server 8080
-
-# Option C: Python (2.x)
-python -m SimpleHTTPServer 8080
-```
-
-### 2. View in Browser
-Open your browser and navigate to:
-```url
-http://localhost:8080
-```
-
----
-
-## ⚙️ The AR Export Pipeline
-
-### 📏 Perfect Real-World Dimensions
-To make sure models appear exactly at their physical dimensions inside Google Scene Viewer and Apple AR Quick Look, the exporter scales all dimensions from centimeters down to meters (scaled by `0.01`). This ensures a 300mm box renders as **0.3m** in physical AR space instead of a massive **30m** structure.
-
-### 🛡️ Bypassing Safari Popup Blocking
-iOS Safari blocks any programmatic `.click()` on `rel="ar"` elements that happen after asynchronous promises (like waiting for `exporter.parse()`). 
-To solve this, Box Studio pre-generates the USDZ model in the background as soon as the preview is generated, caching the File object and assigning it to the links. When the user taps the button, Safari launches AR Quick Look instantly with **zero async latency**.
-
-> [!IMPORTANT]
-> **Web Share Contexts**: Direct file sharing using the **Share USDZ** button is a security-sensitive browser API (`navigator.share`). It requires a secure context (**HTTPS**) to work on mobile browsers. Over insecure local testing (HTTP), the button will gracefully download the file instead.
-
----
-
-## 🎨 Modern Glassmorphism Aesthetics
-
-Box Studio's dashboard uses a glassmorphism style sheet layered directly over the Three.js viewport:
-
-```
-+--------------------------------------------------------+
-|  [📐 Dimension Controls]                               |
-|  - Length, Width, Height Input   [   3D Interactive   ] |
-|  - Multi-Unit Toggle pills       [       Viewer       ] |
-|                                  [                    ] |
-|  [🎨 Texture Upload Grid]        [   (Three.js scene) ] |
-|  - Upload Front, Back, Sides     [                    ] |
-|                                  [                    ] |
-|  [⬇️ Export Drawer]              [   [📦 View in AR]  ] |
-|  - GLB File  |  USDZ File        [ (Mobile AR Overlay)] |
-+--------------------------------------------------------+
-```
-
-*   **Panel Transparency:** Styled with translucent backgrounds (`rgba(18, 19, 24, 0.6)`) and `-webkit-backdrop-filter: blur(28px)`.
-*   **Aesthetic Typography:** Using Google Fonts' `Outfit` for headings and `Inter` for parameters and numeric lists.
+The bundled fflate library and Inter font have license files in assets. The sample print is illustrative.
