@@ -1,6 +1,7 @@
 // Orthographic projection. Planar faces map exactly by an affine transform,
 // so this renderer also works on devices without hardware WebGL.
-function createViewer(state, surfaces, format) {
+function createViewer(editor, prints, format) {
+  let attachment=null;
   const canvas = document.querySelector('#preview'), stage=canvas.parentNode;
   const el=id=>document.getElementById(id);
   const home=[.61,.38], pi=Math.PI;
@@ -13,6 +14,7 @@ function createViewer(state, surfaces, format) {
   const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
 
   function draw(output=canvas){
+    const state=attachment||editor, surfaces=attachment?.surfaces||prints;
     const proof=output!==canvas;
     const ctx=output.getContext('2d');
     const w=proof?960:canvas.clientWidth, h=proof?760:canvas.clientHeight;
@@ -88,7 +90,7 @@ function createViewer(state, surfaces, format) {
       const mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2;
       if(nx*(mx-cx)+ny*(my-center)<0){nx*=-1;ny*=-1;}
       const offset=compact?15:27;
-      const label=format(value)+' '+state.unit;
+      const label=attachment?Number(value.toPrecision(6))+' mm':format(value)+' '+state.unit;
       ctx.save();
       ctx.font='550 '+(compact?11:13)+'px Inter, sans-serif';
       const width=ctx.measureText(label).width+12;
@@ -141,11 +143,23 @@ function createViewer(state, surfaces, format) {
   function expand(){
     const active=document.body.classList.toggle('expanded');
     const btn=el('expand');
-    btn.title=active?'Exit expanded view':'Expand preview';
+    const closing=!active&&attachment;
+    if(closing){
+      attachment=null;
+      el('previewName').textContent='Live preview';
+      preset();
+    }
+    btn.title=attachment?'Close model':active?'Exit expanded view':'Expand preview';
     btn.setAttribute('aria-label',btn.title);
-    btn.innerHTML=icon(active?'collapse':'expand');
+    btn.innerHTML=icon(attachment?'close':active?'collapse':'expand');
     for(const node of document.querySelectorAll('header,aside,.project'))node.inert=active;
-    btn.focus({preventScroll:true});request();
+    (closing?el('openModel'):btn).focus({preventScroll:true});request();
+  }
+  function inspect(model,name){
+    attachment=model;
+    el('previewName').textContent=name;
+    preset();
+    expand();
   }
   el('expand').onclick=expand;
   document.addEventListener('keydown',e=>{
@@ -205,5 +219,5 @@ function createViewer(state, surfaces, format) {
     draw(out);
     return new Promise(resolve=>out.toBlob(blob=>{out.width=0;resolve(blob);},'image/png'));
   }
-  return {request,preset,snapshot};
+  return {request,preset,snapshot,inspect};
 }

@@ -18,7 +18,9 @@ h1{font-size:22px;font-weight:740;letter-spacing:-1px;white-space:nowrap;gap:10p
 .project input{border:none;padding:4px;border-radius:6px;background:none;max-width:32vw;font-size:14px;font-weight:500}
 .project button{height:30px;width:30px;color:var(--secondary);flex:none}
 .project svg{width:16px}
-#help{margin-left:auto;color:#474e59;padding:10px;gap:7px}
+#openModel,#help{color:#474e59;padding:10px;gap:7px}
+#openModel{margin-left:auto}
+#previewName{max-width:calc(100vw - 256px);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .primary{background:var(--orange);color:white;border-radius:10px;padding:0 20px;min-height:44px;font-weight:620;box-shadow:0 2px 4px #a3370f18,inset 0 1px 0 #fff2}
 #export{gap:0}
 #export svg{margin-right:9px;width:18px;stroke-width:2}
@@ -131,7 +133,7 @@ small{margin-left:auto;color:#5d6674;font-size:11px;background:var(--soft);paddi
   h1{font-size:18px;gap:7px;letter-spacing:-.7px}
   h1 img{width:27px}
   #help span,#export span{display:none}
-  #help{padding:7px}
+  #openModel,#help{padding:7px}
   #export{font-size:13px;min-height:38px;padding:0 14px}
   #export svg{margin-right:6px}
   main{display:flex;flex-direction:column;height:auto}
@@ -160,6 +162,9 @@ small{margin-left:auto;color:#5d6674;font-size:11px;background:var(--soft);paddi
   .project input{max-width:80vw;font-weight:600}
   dialog{padding:18px}
   .actions>*{font-size:13px;padding:0 9px;gap:6px}
+}
+@media(max-width:390px),(min-width:541px) and (max-width:800px){
+  #openModel span{display:none}
 }
 @media(max-width:365px){
   :root{--pad:15px}

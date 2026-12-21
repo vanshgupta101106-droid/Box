@@ -6,26 +6,29 @@
   <meta name="theme-color" content="#ffffff">
   <title>Box Studio — 3D packaging designer</title>
   <link rel="icon" href="assets/box.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <script defer src="assets/fflate.min.js"></script>
-  <script defer src="assets/geometry.js"></script>
-  <script defer src="export.js"></script>
+  <script defer src="assets/geometry.js?v=2"></script>
+  <script defer src="export.js?v=2"></script>
   <script defer src="surfaces.js"></script>
-  <script defer src="viewer.js"></script>
-  <script defer src="script.js"></script>
+  <script defer src="viewer.js?v=2"></script>
+  <script defer src="open.js"></script>
+  <script defer src="script.js?v=2"></script>
 </head>
 <body>
   <header>
     <h1><img src="assets/box.svg" width="34" height="36" alt="">Box Studio</h1>
     <div class="project"><input aria-label="Box name" id="name" value="Untitled box" maxlength="48" spellcheck="false">
       <button id="rename" aria-label="Rename box" data-icon="pencil"></button></div>
+    <button id="openModel" data-icon="folder" aria-label="Open model"><span>Open</span></button>
+    <input id="attachment" type="file" hidden>
     <button id="help" data-icon="help" aria-label="Help"><span>Help</span></button>
     <button id="export" class="primary" data-icon="download">Export<span> model</span></button>
   </header>
   <main>
     <section id="stage" aria-label="Box preview">
       <canvas id="preview" tabindex="0" aria-label="3D box. Drag or use the arrow keys to rotate. Use plus and minus to zoom, and 0 to reset."></canvas>
-      <div class="live"><i></i>Live preview</div>
+      <div class="live"><i></i><span id="previewName">Live preview</span></div>
       <div class="corner">
         <label data-icon="cube" class="select"><select aria-label="View angle" id="view">
           <option>3D view</option><option>Front</option><option>Right</option><option>Back</option>
@@ -86,24 +89,26 @@
     <div id="formats">
       <section id="usdz">
         <h3 data-icon="phone">iPhone &amp; iPad <small>USDZ</small></h3>
+        <div id="quick" hidden><a rel="ar" aria-label="Open in Quick Look"><img src="assets/box.svg" alt=""></a><span data-icon="cube">Open in Quick Look</span></div>
         <div class="actions">
           <a class="primary save" data-icon="download" aria-disabled="true">Download USDZ</a>
           <button data-icon="share" hidden>Share</button>
         </div>
-        <div id="quick" hidden><a rel="ar" aria-label="View in AR on this device"><img src="assets/box.svg" alt=""></a><span data-icon="cube">View in AR</span></div>
+        <p class="filename"></p>
         <p role="status"></p>
       </section>
       <section id="glb">
         <h3 data-icon="android">Android &amp; web <small>GLB</small></h3>
         <div class="actions">
-          <a class="save" data-icon="download" aria-disabled="true">Download GLB</a>
+          <a class="primary save" data-icon="download" aria-disabled="true">Download GLB</a>
           <button data-icon="share" hidden>Share</button>
         </div>
+        <p class="filename"></p>
         <p role="status"></p>
       </section>
     </div>
     <a id="proof" data-icon="image" aria-disabled="true">Save preview image (PNG)</a>
-    <p>Send the downloaded file as a document. On iPhone, tap the USDZ attachment in Messages or Mail, or save it to Files and tap it there.</p>
+    <p>Send one file as a WhatsApp <strong>Document</strong>. If it won’t open, save it to Files or Downloads, then select <strong>Open</strong> in Box Studio. Keep the USDZ intact.</p>
   </dialog>
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="row"><h2 id="guideTitle">Using Box Studio</h2><button class="close" data-icon="close" aria-label="Close"></button></div>
@@ -115,6 +120,8 @@
     <p>Drag to rotate and pinch or scroll to zoom. Use the view menu for a straight-on look. The ruler toggles measurements. View controls are excluded from exports.</p>
     <h3>Send to a client</h3>
     <p>Choose Export and send USDZ for Apple devices or GLB for Android. Use Share where available, or download and attach the file. AR availability depends on the device and app.</p>
+    <h3>Open an attachment</h3>
+    <p>Save the file, then use the folder button to view a Box Studio GLB or USDZ. If a messaging app added .zip, choose that file without extracting it. Close the preview to return to your design.</p>
     <p>Artwork stays on this device for this session. Refreshing clears edits.</p>
   </dialog>
   <dialog id="confirm" aria-labelledby="confirmTitle">

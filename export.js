@@ -1,4 +1,4 @@
-// Both writers take opaque PNGs and [length, height, width] in meters.
+// Both writers take opaque JPEGs and [length, height, width] in meters.
 // The scene origin is at the center of the bottom face in both viewers.
 const ExportBox = (() => {
   const encoder = new TextEncoder();
@@ -18,15 +18,16 @@ const ExportBox = (() => {
       offset = start + padding + bytes.length;
     }
     store('Box.usdc', layer);
-    for (const face of model.keys) store(face + '.png', images[face]);
+    for (const face of model.keys) store(face + '.jpg', images[face]);
     return fflate.zipSync(archive, {level: 0});
   }
 
-  // One mesh per printed surface. The PNG byte streams are shared with USDZ.
+  // Clamp the edges of non-power-of-two textures on mobile GPUs.
   function glb(model, meters, images) {
     const doc = {
       asset: {version:'2.0', generator:'Box Studio'}, scene:0,
-      scenes:[{nodes:[0]}], nodes:[{name:'Box',scale:meters,children:[]}],
+      scenes:[{nodes:[0]}], nodes:[{name:'Box',children:[]}],
+      samplers:[{magFilter:9729,minFilter:9729,wrapS:33071,wrapT:33071}],
       meshes:[], materials:[], textures:[], images:[], buffers:[],
       bufferViews:[], accessors:[]
     };
@@ -55,15 +56,17 @@ const ExportBox = (() => {
     const uv = floats([[0,1],[1,1],[1,0],[0,0]]);
     const normals = {front:[0,0,1],back:[0,0,-1],left:[-1,0,0],right:[1,0,0],bottom:[0,-1,0]};
     model.keys.forEach((name,i) => {
+      // Bake the physical size into vertices so readers need no parent scale.
+      const positions = BOX.faces[name].map(p => p.map((v,j) => Math.fround(v * meters[j])));
       const attributes = {
-        POSITION:floats(BOX.faces[name],true),
+        POSITION:floats(positions,true),
         NORMAL:floats(Array(4).fill(normals[name] || [0,1,0])),
         TEXCOORD_0:uv
       };
       doc.nodes[0].children.push(doc.nodes.push({name,mesh:i}) - 1);
       doc.meshes.push({name, primitives:[{attributes,indices,material:i}]});
-      doc.images.push({name,bufferView:append(images[name]),mimeType:'image/png'});
-      doc.textures.push({source:i});
+      doc.images.push({name,bufferView:append(images[name]),mimeType:'image/jpeg'});
+      doc.textures.push({source:i,sampler:0});
       doc.materials.push({name,pbrMetallicRoughness:{
         baseColorTexture:{index:i},metallicFactor:0,roughnessFactor:0.83
       }});

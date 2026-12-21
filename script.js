@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const paths={
+  folder:'M3 19V5h7l2 3h9v3M3 19l3-8h16l-3 8H3Z',
   pencil:'M4 16 16 4Q18 2 20 4T20 8L8 20L3 21Z M14 6L18 10',
   help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 .5-1 2M12 17v.2',
   download:'M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4',
@@ -168,6 +169,20 @@ $('clear').onclick=()=>{
   renderFaces();rebuild();
 };
 $('help').onclick=()=>$('guide').showModal();
+$('openModel').onclick=()=>$('attachment').click();
+$('attachment').onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  e.target.value='';
+  $('openModel').disabled=true;
+  try{
+    const model=await readBoxAttachment(file);
+    if(!document.querySelector('dialog[open]')&&!document.body.classList.contains('expanded'))
+      viewer.inspect(model,file.name);
+  }catch{
+    alert('Select a complete GLB or USDZ exported by Box Studio. Keep the USDZ in one piece, even if it appears as ZIP.');
+  }finally{$('openModel').disabled=false;}
+};
 $('toPreview').onclick=()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 $('reset').onclick=()=>{ $('confirm').returnValue='';$('confirm').showModal(); };
 $('confirm').onclose=()=>{if($('confirm').returnValue==='reset')location.reload();};
@@ -180,7 +195,7 @@ function resizeName(){
 }
 const project=document.querySelector('.project');
 function positionName(){
-  const sibling=matchMedia('(max-width:540px)').matches?document.querySelector('aside'):$('help');
+  const sibling=matchMedia('(max-width:540px)').matches?document.querySelector('aside'):$('openModel');
   if(project.nextElementSibling!==sibling)sibling.before(project);
   resizeName();
 }
@@ -201,6 +216,8 @@ for(const dialog of document.querySelectorAll('dialog')){
 
 const types={usdz:'model/vnd.usdz+zip',glb:'model/gltf-binary'};
 const quick=$('quick').querySelector('a');
+const statusFor=key=>$(key).querySelector('[role=status]');
+if(/Android/i.test(navigator.userAgent))$('formats').prepend($('glb'));
 let snapshotURL,proofNumber=0;
 $('output').addEventListener('close',()=>{
   proofNumber++;
@@ -211,6 +228,8 @@ function invalidate(){
   revision++;
   for(const key in cached){
     URL.revokeObjectURL(cached[key].url);
+    if(cached[key].preview)URL.revokeObjectURL(cached[key].preview);
+    $(key).querySelector('.filename').textContent='';
     delete cached[key];
   }
   $('quick').hidden=true;quick.removeAttribute('href');
@@ -220,21 +239,27 @@ function invalidate(){
   }
 }
 async function encode(key){
-  const blob=await new Promise(resolve=>surfaces[key].toBlob(resolve,'image/png'));
-  if(!blob)throw Error('Image encoding failed');
-  return [key,new Uint8Array(await blob.arrayBuffer())];
+  // Surfaces already include the background beneath transparent artwork.
+  const blob=await new Promise(resolve=>surfaces[key].toBlob(resolve,'image/jpeg',.93));
+  if(blob?.type!=='image/jpeg')throw Error('JPEG encoding failed');
+  return new Uint8Array(await blob.arrayBuffer());
 }
 function enable(key,bytes,stem){
   const section=$(key), a=section.querySelector('.save'), btn=section.querySelector('button');
   const file=new File([bytes],stem+'.'+key,{type:types[key]});
-  const url=URL.createObjectURL(file);
+  // Keep the +zip MIME suffix out of the download path. Quick Look and
+  // the OS share sheet still receive the original typed, named File.
+  const download=key==='usdz'?file.slice(0,file.size,'application/octet-stream'):file;
+  const url=URL.createObjectURL(download);
   cached[key]={url,file};
   a.href=url;a.download=file.name;a.removeAttribute('aria-disabled');
-  const note=section.querySelector('p');note.textContent='';
+  section.querySelector('.filename').textContent=file.name+' · '+(file.size/1000000).toFixed(2)+' MB';
+  const note=statusFor(key);note.textContent='';
   // Optional platform integrations must never block the standard file link.
   try{
     if(key==='usdz'&&quick.relList.supports?.('ar')){
-      quick.href=url;$('quick').hidden=false;
+      cached[key].preview=URL.createObjectURL(file);
+      quick.href=cached[key].preview;$('quick').hidden=false;
     }
     const data={files:[file]};
     if(navigator.share&&navigator.canShare?.(data)){
@@ -249,7 +274,8 @@ function enable(key,bytes,stem){
 $('export').onclick=async()=>{
   if(!validate()||pending)return;
   if(timer){clearTimeout(timer);rebuild();timer=0;}
-  const stem=$('name').value.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/[. ]+$/g,'')||'Box';
+  const stem=$('name').value.trim().replace(/[<>:"/\\|?*\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'-')
+    .replace(/[. ]+$/g,'').replace(/(\.(usdz|glb|zip|png))+$/i,'').replace(/^[. ]+|[. ]+$/g,'')||'Box';
   $('summary').textContent=stem+'  ·  '+state.mm.map(format).join(' × ')+' '+state.unit;
   if(!cached.usdz||!cached.glb||cached.glb.file.name!==stem+'.glb')invalidate();
   const id=revision;
@@ -266,19 +292,23 @@ $('export').onclick=async()=>{
   if(cached.usdz&&cached.glb)return;
   const [l,d,h]=state.mm;
   const meters=[l/1000,h/1000,d/1000], model=state.model;
-  for(const key in types)$(key).querySelector('p').textContent='Preparing file…';
+  for(const key in types)statusFor(key).textContent='Preparing file…';
   let images;
   try{
-    images=Object.fromEntries(await Promise.all(model.keys.map(encode)));
+    images={};
+    for(const key of model.keys){
+      images[key]=await encode(key);
+      if(id!==revision)return;
+    }
   }catch(err){
-    if(id===revision)for(const key in types)$(key).querySelector('p').textContent='Unable to encode artwork. Try a smaller image.';
+    if(id===revision)for(const key in types)statusFor(key).textContent='Unable to encode artwork. Try a smaller image.';
     return;
   }
   if(id!==revision)return;
   for(const key in types){
     try{enable(key,ExportBox[key](model,meters,images),stem);}
     catch(err){
-      console.error(err);$(key).querySelector('p').textContent='Could not prepare '+key.toUpperCase()+'. Close and retry.';
+      console.error(err);statusFor(key).textContent='Could not prepare '+key.toUpperCase()+'. Close and retry.';
     }
   }
 };

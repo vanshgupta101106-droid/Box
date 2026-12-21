@@ -54,7 +54,7 @@ def build(filename, keys):
         uv.CreateInput("varname", T.String).Set("st")
         tex = UsdShade.Shader.Define(stage, path+"/Image")
         tex.CreateIdAttr("UsdUVTexture")
-        tex.CreateInput("file", T.Asset).Set(Sdf.AssetPath(key+".png"))
+        tex.CreateInput("file", T.Asset).Set(Sdf.AssetPath(key+".jpg"))
         tex.CreateInput("sourceColorSpace", T.Token).Set("sRGB")
         tex.CreateInput("st", T.Float2).ConnectToSource(uv.CreateOutput("result", T.Float2))
         shader.CreateInput("diffuseColor", T.Color3f).ConnectToSource(tex.CreateOutput("rgb", T.Float3))
